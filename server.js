@@ -8,6 +8,8 @@ import {getData,UpdateData} from "./FetchUserData.js";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import RedisStore from "rate-limit-redis";
+import cl from "./controllers/redis.js";
 
 
 const app = express();
@@ -22,12 +24,12 @@ app.use(helmet());
 
 const limiter=rateLimit({
 	windowMs: 15 * 60 * 1000, // 15 minutes
-	limit: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes).
+	limit: 5, // Limit each IP to 100 requests per `window` (here, per 15 minutes).
 	standardHeaders: 'draft-8', // draft-6: `RateLimit-*` headers; draft-7 & draft-8: combined `RateLimit` header
 	legacyHeaders: false, // Disable the `X-RateLimit-*` headers.
   message: { error: 'Too many requests, please try again later.' },
   store: new RedisStore({
-		sendCommand: (...args) => client.sendCommand(args),
+		sendCommand: (...args) => cl.sendCommand(args),
 	}),
 })
 
@@ -104,7 +106,8 @@ app.get("/filter",async (req, res) => {
     const Game = games.find((game) => game.name.toLowerCase() === gameN.toLowerCase());
     const GameAi = games.find((game) => game.name.toLowerCase() === FixedName.toLowerCase());
     if(GameAi){
-      return res.json(GameAi);
+      return res.json(GameAi); 
+     
     }
     else if(Game){
       return res.json(Game);
@@ -180,7 +183,7 @@ app.post("/addGame",authenticate,(req,res)=>{
        return res.status(409).json({error:"the game already exist"})
     }
 })
-app.post("/chatbot", authenticate,async (req, res) => {
+app.post("/chatbot",authenticate,async (req, res) => {
   const user_input = req.body.content;
   const memory_summary = req.body.summary || "Nothing discussed yet.";
 
@@ -231,7 +234,7 @@ app.post("/chatbot", authenticate,async (req, res) => {
 });
 
 app.patch("/updateGame",authenticate,(req,res)=>{
-  const { name, rating, summary, genres, cover, release_date } = req.body;
+  const { name, rating, summary, genres, cover, release_date } = req.body;  //{name:'',date:""}
   const games = req.games;
 
   const existingGame = games.find(
